@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Donasi Kita</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background-color: #f4f4f4; }
+        .header { background-color: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.1); padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        .logo a { text-decoration: none; font-weight: bold; font-size: 1.5rem; color: #333; }
+        #logout-btn, #view-donations-btn { padding: 0.5rem 1rem; border: 1px solid #ddd; border-radius: 5px; cursor: pointer; margin-right: 8px; }
+        #logout-btn { background-color: #f44336; color: white; }
+        #view-donations-btn { background-color: #2196f3; color: white; }
+        main { padding: 2rem; max-width: 1200px; margin: auto; }
+        h1 { color: #333; margin-bottom: 1rem; }
+        .add-btn { display: inline-block; margin-bottom: 1.5rem; padding: 0.8rem 1.5rem; background-color: #4caf50; color: white; text-decoration: none; border-radius: 5px; }
+        .campaign-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+        .campaign-card { background: #fff; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); overflow: hidden; }
+        .campaign-card img { width: 100%; height: 200px; object-fit: cover; }
+        .campaign-card-content { padding: 1rem; }
+        .campaign-card h3 { margin-top: 0; }
+        .campaign-actions { padding: 0 1rem 1rem; display: flex; gap: 0.5rem; }
+        .campaign-actions button { padding: 0.5rem 1rem; border: none; border-radius: 5px; cursor: pointer; }
+        .edit-btn { background-color: #ffc107; color: #000; }
+        .delete-btn { background-color: #f44336; color: white; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); align-items: center; justify-content: center; }
+        .modal-content { background: #fff; padding: 25px; border-radius: 8px; width: 90%; max-width: 500px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); position: relative; max-height: 90vh; overflow-y: auto; }
+        .close-btn { position: absolute; top: 10px; right: 15px; font-size: 28px; font-weight: bold; cursor: pointer; color: #888; }
+        .close-btn:hover { color: #000; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: bold; }
+        .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 0.8rem; border: 1px solid #ddd; border-radius: 5px; }
+        #donations-container { margin-bottom: 2rem; background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        #donations-table { width: 100%; border-collapse: collapse; }
+        #donations-table th, #donations-table td { padding: 0.8rem; border: 1px solid #ddd; text-align: left; }
+        #donations-table th { background-color: #4caf50; color: white; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="logo">
+            <a href="/">Donasi Kita - Admin</a>
+        </div>
+        <div>
+            <button id="view-donations-btn">Lihat Donasi</button>
+            <button id="logout-btn">Keluar</button>
+        </div>
+    </header>
+
+    <main>
+        <h1>Manajemen Kampanye</h1>
+        <a href="add-campaign.html" class="add-btn">+ Tambah Kampanye Baru</a>
+        
+        <div id="donations-container" style="display:none;">
+            <h2>Daftar Donasi</h2>
+            <table id="donations-table">
+                <thead>
+                    <tr><th>Waktu</th><th>Campaign</th><th>Donor</th><th>Metode</th><th>Jumlah</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        
+        <div id="campaign-list" class="campaign-list"></div>
+    </main>
+
+    <div id="edit-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <h3>Edit Kampanye</h3>
+            <form id="edit-form" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label>Judul</label>
+                    <input id="edit-title" type="text" required>
+                </div>
+                <div class="form-group">
+                    <label>Deskripsi</label>
+                    <textarea id="edit-description" rows="4" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Target (Rp)</label>
+                    <input id="edit-goal" type="number" required>
+                </div>
+                <div class="form-group">
+                    <label>Kategori</label>
+                    <select id="edit-category">
+                        <option value="donasi">Donasi</option>
+                        <option value="zakat">Zakat</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Foto (opsional)</label>
+                    <input id="edit-image" type="file" accept="image/*">
+                </div>
+                <button type="submit" style="padding:8px 16px;background:#4caf50;color:#fff;border:none;border-radius:4px;cursor:pointer;width:100%;">Simpan</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async function() {
+            const token = localStorage.getItem('token');
+            if (!token) { 
+                window.location.href = '/';
+                return;
+            }
+
+            const campaignListEl = document.getElementById('campaign-list');
+            const logoutBtn = document.getElementById('logout-btn');
+            const viewDonationsBtn = document.getElementById('view-donations-btn');
+            const donationsContainer = document.getElementById('donations-container');
+            const donationsTableBody = document.querySelector('#donations-table tbody');
+            const editModal = document.getElementById('edit-modal');
+            const editForm = document.getElementById('edit-form');
+            const closeBtn = editModal.querySelector('.close-btn');
+
+            async function loadCampaigns() {
+                try {
+                    const response = await fetch('/api/campaigns', {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (!response.ok) throw new Error('Gagal mengambil data kampanye.');
+                    const campaigns = await response.json();
+                    campaignListEl.innerHTML = '';
+
+                    campaigns.forEach(campaign => {
+                        const card = document.createElement('div');
+                        card.className = 'campaign-card';
+                        
+                        let imgUrl = campaign.imageUrl || 'https://via.placeholder.com/300x200';
+                        if (imgUrl.startsWith('/posters/')) {
+                            imgUrl = '/frontend' + imgUrl;
+                        } else if (imgUrl && !imgUrl.startsWith('http') && !imgUrl.startsWith('/')) {
+                            imgUrl = '/frontend/posters/' + imgUrl;
+                        }
+                        
+                        card.innerHTML = `
+                            <img src="${imgUrl}" alt="${campaign.title}">
+                            <div class="campaign-card-content">
+                                <h3>${campaign.title}</h3>
+                                <p>Target: Rp ${parseInt(campaign.goal || campaign.target).toLocaleString('id-ID')}</p>
+                            </div>
+                            <div class="campaign-actions">
+                                <button class="edit-btn" data-id="${campaign._id}">Edit</button>
+                                <button class="delete-btn" data-id="${campaign._id}">Hapus</button>
+                            </div>
+                        `;
+                        campaignListEl.appendChild(card);
+                    });
+                } catch (error) {
+                    console.error('Error:', error);
+                    alert(error.message);
+                }
+            }
+            
+            campaignListEl.addEventListener('click', async (e) => {
+                const campaignId = e.target.dataset.id;
+                if (!campaignId) return;
+
+                if (e.target.classList.contains('delete-btn')) {
+                    if (confirm('Apakah Anda yakin ingin menghapus kampanye ini?')) {
+                        try {
+                            const response = await fetch(`/api/campaigns/${campaignId}`, {
+                                method: 'DELETE',
+                                headers: { 'Authorization': `Bearer ${token}` }
+                            });
+                            if (!response.ok) throw new Error('Gagal menghapus kampanye.');
+                            await loadCampaigns();
+                        } catch (error) {
+                            alert(error.message);
+                        }
+                    }
+                }
+
+                if (e.target.classList.contains('edit-btn')) {
+                    try {
+                        const resp = await fetch(`/api/campaigns/${campaignId}`);
+                        if (!resp.ok) throw new Error('Gagal mengambil data kampanye');
+                        const c = await resp.json();
+                        document.getElementById('edit-title').value = c.title || '';
+                        document.getElementById('edit-description').value = c.description || '';
+                        document.getElementById('edit-goal').value = c.goal || c.target || '';
+                        document.getElementById('edit-category').value = c.category || c.type || 'donasi';
+                        editForm.dataset.id = campaignId;
+                        editModal.style.display = 'flex';
+                    } catch (err) {
+                        alert(err.message || 'Gagal membuka edit');
+                    }
+                }
+            });
+
+            viewDonationsBtn.addEventListener('click', async () => {
+                if (donationsContainer.style.display === 'none') {
+                    try {
+                        const resp = await fetch('/api/admin/donations', { 
+                            headers: { 'Authorization': `Bearer ${token}` } 
+                        });
+                        if (!resp.ok) throw new Error('Gagal mengambil daftar donasi');
+                        const rows = await resp.json();
+                        donationsTableBody.innerHTML = '';
+                        rows.forEach(r => {
+                            const tr = document.createElement('tr');
+                            const time = new Date(r.createdAt).toLocaleString('id-ID');
+                            const campaign = r.campaign ? r.campaign.title : '-';
+                            const donor = r.donor ? (r.donor.username || r.donor.email) : 'Anonim';
+                            tr.innerHTML = `<td>${time}</td><td>${campaign}</td><td>${donor}</td><td>${r.method}</td><td>Rp ${Number(r.amount).toLocaleString('id-ID')}</td>`;
+                            donationsTableBody.appendChild(tr);
+                        });
+                        donationsContainer.style.display = 'block';
+                        viewDonationsBtn.textContent = 'Tutup Daftar Donasi';
+                    } catch (err) {
+                        alert(err.message);
+                    }
+                } else {
+                    donationsContainer.style.display = 'none';
+                    viewDonationsBtn.textContent = 'Lihat Donasi';
+                }
+            });
+
+            logoutBtn.addEventListener('click', () => {
+                localStorage.removeItem('token');
+                window.location.href = '/';
+            });
+
+            closeBtn.addEventListener('click', () => editModal.style.display = 'none');
+            window.addEventListener('click', (ev) => { 
+                if (ev.target === editModal) editModal.style.display = 'none'; 
+            });
+
+            editForm.addEventListener('submit', async (ev) => {
+                ev.preventDefault();
+                const id = editForm.dataset.id;
+                const formData = new FormData();
+                formData.append('title', document.getElementById('edit-title').value);
+                formData.append('description', document.getElementById('edit-description').value);
+                formData.append('goal', document.getElementById('edit-goal').value);
+                formData.append('category', document.getElementById('edit-category').value);
+                const file = document.getElementById('edit-image').files[0];
+                if (file) formData.append('image', file);
+                
+                try {
+                    const resp = await fetch(`/api/campaigns/${id}`, {
+                        method: 'PUT',
+                        headers: { 'Authorization': `Bearer ${token}` },
+                        body: formData
+                    });
+                    const result = await resp.json();
+                    if (!resp.ok) throw new Error(result.message || 'Gagal menyimpan perubahan');
+                    alert('Perubahan tersimpan');
+                    editModal.style.display = 'none';
+                    await loadCampaigns();
+                } catch (err) {
+                    alert(err.message || 'Gagal menyimpan perubahan');
+                }
+            });
+
+            await loadCampaigns();
+        });
+    </script>
+</body>
+</html>

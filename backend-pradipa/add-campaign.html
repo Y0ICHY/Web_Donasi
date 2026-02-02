@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tambah Kampanye Baru - Admin</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f4f4; margin: 0; padding: 2rem; }
+        .container { max-width: 600px; margin: auto; background: #fff; padding: 2rem; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h1 { color: #333; text-align: center; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: bold; }
+        .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 0.8rem; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        .btn { display: inline-block; padding: 0.8rem 1.5rem; border: none; border-radius: 5px; background-color: #4caf50; color: white; cursor: pointer; text-align: center; text-decoration: none; }
+        .btn-container { text-align: right; }
+        .back-link { text-align: left; margin-bottom: 1rem; }
+        .back-link a { color: #2196f3; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="back-link">
+            <a href="admin.html">&larr; Kembali ke Dashboard</a>
+        </div>
+        <h1>Tambah Kampanye Baru</h1>
+        <form id="add-campaign-form" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="title">Judul Kampanye</label>
+                <input type="text" id="title" name="title" required>
+            </div>
+            <div class="form-group">
+                <label for="description">Deskripsi</label>
+                <textarea id="description" name="description" rows="4" required></textarea>
+            </div>
+            <div class="form-group">
+                <label for="goal">Target Donasi (Rp)</label>
+                <input type="number" id="goal" name="goal" required>
+            </div>
+            <div class="form-group">
+                <label for="category">Kategori Kampanye</label>
+                <select id="category" name="category" required>
+                    <option value="donasi">Donasi</option>
+                    <option value="zakat">Zakat</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="image">Foto Kampanye</label>
+                <input type="file" id="image" name="image" accept="image/*">
+            </div>
+            <div class="btn-container">
+                <button type="submit" class="btn">Simpan Kampanye</button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        document.getElementById('add-campaign-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const token = localStorage.getItem('token');
+            if (!token) {
+                alert('Anda harus login sebagai admin.');
+                window.location.href = '/';
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('title', document.getElementById('title').value);
+            formData.append('description', document.getElementById('description').value);
+            formData.append('goal', document.getElementById('goal').value);
+            formData.append('category', document.getElementById('category').value);
+            const imageFile = document.getElementById('image').files[0];
+            if (imageFile) {
+                formData.append('image', imageFile);
+            }
+
+            try {
+                const response = await fetch('/api/campaigns', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const errorResult = await response.json();
+                    throw new Error(errorResult.message || 'Gagal menambahkan kampanye.');
+                }
+
+                const result = await response.json();
+                alert('Kampanye baru berhasil ditambahkan!');
+                window.location.href = 'admin.html';
+
+            } catch (error) {
+                console.error('Error:', error);
+                alert(error.message);
+            }
+        });
+    </script>
+</body>
+</html>

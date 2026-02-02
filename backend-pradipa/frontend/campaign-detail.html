@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campaign Details</title>
+    <!-- Tidak lagi menggunakan Stripe; gunakan metode pembayaran simulasi -->
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body {
+            font-family: sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            max-width: 800px;
+            margin: auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .campaign-image {
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+        }
+        .campaign-title {
+            font-size: 2em;
+            margin-top: 0;
+        }
+        .progress-bar {
+            background-color: #e0e0e0;
+            border-radius: 5px;
+            padding: 3px;
+            margin: 15px 0;
+        }
+        .progress {
+            background-color: #4caf50;
+            height: 20px;
+            border-radius: 5px;
+            width: 0%; /* Initial width */
+        }
+        .collected, .target {
+            font-size: 1.1em;
+            color: #333;
+        }
+        .donation-form-container {
+            margin-top: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .form-row {
+            margin-bottom: 15px;
+        }
+        #submit-amount-button, #payment-submit-button {
+            background-color: #4caf50;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+            font-size: 1em;
+        }
+        #payment-submit-button:disabled {
+            background-color: #a5d6a7;
+        }
+        .hidden {
+            display: none;
+        }
+        #payment-message {
+            margin-top: 15px;
+            color: green;
+            font-weight: bold;
+        }
+        #payment-element {
+            margin-bottom: 24px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="campaign-details">
+        <h1 class="campaign-title">Loading...</h1>
+        <img class="campaign-image" src="" alt="Campaign Image" style="display: none;">
+        <div class="progress-bar">
+            <div class="progress"></div>
+        </div>
+        <p class="collected">Terkumpul Rp 0</p>
+        <p class="target">dari target Rp 0</p>
+        
+        <div class="donation-form-container">
+            <h3>Donasi Sekarang</h3>
+            <!-- Step 1: Amount Input -->
+            <div id="amount-step">
+                <div class="form-row">
+                    <label for="amount">Jumlah Donasi (IDR)</label>
+                    <input type="number" id="amount" name="amount" min="10000" required>
+                </div>
+                <button id="submit-amount-button">Lanjut ke Pembayaran</button>
+            </div>
+
+            <!-- Step 2: Pilih Metode Pembayaran -->
+            <div id="method-step" class="hidden">
+                <div class="form-row">
+                    <label>Pilih Metode Pembayaran</label>
+                    <div>
+                        <label><input type="radio" name="method" value="Qris" checked> QRIS</label>
+                    </div>
+                    <div>
+                        <label><input type="radio" name="method" value="Kartu Kredit"> Kartu Kredit</label>
+                    </div>
+                    <div>
+                        <label><input type="radio" name="method" value="Gopay"> Gopay</label>
+                    </div>
+                    <div>
+                        <label><input type="radio" name="method" value="Ovo"> Ovo</label>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <button id="confirm-payment-button">OK</button>
+                </div>
+                <div id="payment-message" class="hidden"></div>
+            </div>
+        </div>
+
+        <div class="description">
+            <h3>Deskripsi Kampanye</h3>
+            <p class="description-text"></p>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const campaignId = new URLSearchParams(window.location.search).get('id');
+            // Tidak menggunakan Stripe lagi — alur pembayaran simulasi
+            // UI Elements
+            const campaignDetailsContainer = document.getElementById('campaign-details');
+            const campaignTitleEl = document.querySelector('.campaign-title');
+            const campaignImageEl = document.querySelector('.campaign-image');
+            const descriptionTextEl = document.querySelector('.description-text');
+            const collectedEl = document.querySelector('.collected');
+            const targetEl = document.querySelector('.target');
+            const progressEl = document.querySelector('.progress');
+            const amountStepEl = document.getElementById('amount-step');
+            const paymentForm = document.getElementById('payment-form');
+            const amountInput = document.getElementById('amount');
+            const submitAmountButton = document.getElementById('submit-amount-button');
+            const paymentSubmitButton = document.getElementById('payment-submit-button');
+            const messageContainer = document.getElementById('payment-message');
+
+            let campaign;
+
+            if (!campaignId) {
+                campaignDetailsContainer.innerHTML = '<h1>Campaign not found.</h1><p>ID kampanye tidak ditemukan di URL.</p>';
+                return;
+            }
+
+            // 1. Fetch and display campaign data
+            try {
+                const response = await fetch(`/api/campaigns/${campaignId}`);
+                if (!response.ok) {
+                    throw new Error(`Gagal mengambil detail kampanye. Status: ${response.status}`);
+                }
+                
+                campaign = await response.json();
+
+                if (!campaign || !campaign._id) {
+                    throw new Error("Data kampanye tidak valid atau kampanye tidak ditemukan.");
+                }
+
+                campaignTitleEl.textContent = campaign.title;
+                campaignImageEl.src = campaign.imageUrl || 'https://via.placeholder.com/800x400';
+                campaignImageEl.style.display = 'block';
+                descriptionTextEl.textContent = campaign.description;
+                
+                const collected = campaign.collected || 0;
+                const target = campaign.target || 0;
+
+                collectedEl.textContent = `Terkumpul Rp ${collected.toLocaleString('id-ID')}`;
+                targetEl.textContent = `dari target Rp ${target.toLocaleString('id-ID')}`;
+
+                const percentage = target > 0 ? (collected / target) * 100 : 0;
+                progressEl.style.width = `${Math.min(percentage, 100)}%`;
+
+            } catch (error) {
+                console.error('Error fetching campaign:', error);
+                campaignDetailsContainer.innerHTML = `<h1>Error Memuat Kampanye</h1><p>${error.message}</p>`;
+                return; // Stop execution if campaign fails to load
+            }
+
+            // 2. Handle Amount Submission
+            submitAmountButton.addEventListener('click', async () => {
+                const amount = amountInput.value;
+                const token = localStorage.getItem('token');
+
+                if (!token) {
+                    showMessage('Anda harus login untuk berdonasi.', true);
+                    return;
+                }
+                if (!amount || amount < 10000) {
+                    showMessage('Donasi minimal Rp 10.000.', true);
+                    return;
+                }
+
+                // Tampilkan langkah pemilihan metode
+                amountStepEl.classList.add('hidden');
+                document.getElementById('method-step').classList.remove('hidden');
+            });
+
+            // 3. Handle Final Payment Confirmation (simulasi)
+            document.getElementById('confirm-payment-button').addEventListener('click', async (e) => {
+                e.preventDefault();
+                const token = localStorage.getItem('token');
+                const amount = Number(amountInput.value);
+                const method = document.querySelector('input[name="method"]:checked').value;
+
+                setLoading(true, document.getElementById('confirm-payment-button'));
+
+                try {
+                    const resp = await fetch('/api/payment', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ campaignId, method, amount })
+                    });
+
+                    const data = await resp.json();
+                    if (!resp.ok) throw new Error(data.message || 'Gagal melakukan donasi');
+
+                    // Tampilkan pesan sukses dan perbarui nilai terkumpul
+                    showMessage('Donasi Berhasil');
+                    const newRaised = data.raised || (campaign.raised || 0) + amount;
+                    campaign.raised = newRaised;
+                    collectedEl.textContent = `Terkumpul Rp ${Number(newRaised).toLocaleString('id-ID')}`;
+                    const percentage = campaign.goal > 0 ? (campaign.raised / campaign.goal) * 100 : 0;
+                    progressEl.style.width = `${Math.min(percentage, 100)}%`;
+
+                    // Sembunyikan langkah metode setelah sukses
+                    document.getElementById('method-step').classList.add('hidden');
+
+                } catch (err) {
+                    showMessage(err.message, true);
+                } finally {
+                    setLoading(false, document.getElementById('confirm-payment-button'));
+                }
+            });
+
+            // Tidak ada redirect — pembayaran disimulasikan langsung
+
+            // --- UI Helpers ---
+            function showMessage(messageText, isError = false) {
+                messageContainer.classList.remove('hidden');
+                messageContainer.textContent = messageText;
+                messageContainer.style.color = isError ? '#fa755a' : 'green';
+                setTimeout(() => {
+                    messageContainer.classList.add('hidden');
+                    messageContainer.textContent = '';
+                }, 5000);
+            }
+
+            function setLoading(isLoading, button) {
+                if (button) {
+                    button.disabled = isLoading;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
